@@ -1,0 +1,81 @@
+name: Crawl
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # four starts a day; a start with nothing to do ends in under a minute
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Time budget for this run, in minutes
+        default: "270"
+
+permissions:
+  contents: write   # save the state file to a release and commit status.md
+
+concurrency:
+  group: crawl
+  cancel-in-progress: false
+
+env:
+  STATE_TAG: crawl-state
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Restore state
+        run: |
+          mkdir -p state
+          if gh release view "$STATE_TAG" > /dev/null 2>&1; then
+            # A saved state must load. Starting empty here would overwrite it.
+            if ! gh release view "$STATE_TAG" --json assets -q '.assets[].name' | grep -qx state.sqlite3.gz; then
+              echo "::error::Release $STATE_TAG exists but holds no state.sqlite3.gz. Upload a seed file to it, or delete the release to start from nothing."
+              exit 1
+            fi
+            gh release download "$STATE_TAG" -p state.sqlite3.gz -D state
+            gunzip state/state.sqlite3.gz
+          else
+            echo "No saved state: starting from nothing. The first full set becomes the baseline."
+            gh release create "$STATE_TAG" --title "Crawler state" \
+              --notes "Working files of the crawler, replaced by every run. state.sqlite3.gz is its memory; games.csv.gz lists every game found."
+          fi
+
+      - name: Crawl
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: python -u crawl.py --minutes "${{ inputs.minutes || '270' }}"
+
+      - name: Save state
+        if: always()
+        run: |
+          [ -f state/state.sqlite3 ] || { echo "No state file to save."; exit 0; }
+          gzip -1 -k -f state/state.sqlite3
+          files="state/state.sqlite3.gz"
+          [ -f state/games.csv.gz ] && files="$files state/games.csv.gz"
+          for attempt in 1 2 3; do
+            gh release upload "$STATE_TAG" $files --clobber && exit 0
+            sleep 20
+          done
+          echo "::error::Could not save the state file; this run's progress is lost."
+          exit 1
+
+      - name: Publish status
+        if: always()
+        run: |
+          [ -f status.md ] || exit 0
+          cat status.md >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status.md
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Update crawl status"
+          git push || (git pull -q --rebase && git push)
