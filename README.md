@@ -44,7 +44,7 @@ Without one, the crawler spends its first full set building a baseline and finds
 If you have a database from the desktop version of this crawler, build a starting state from it (the script refuses to overwrite an existing `state/state.sqlite3`, so delete that first):
 
 ```powershell
-python seed_from_local_db.py path	o\crawl.sqlite3
+python seed_from_local_db.py path	oawl.sqlite3
 ```
 
 Then, in the repo on GitHub: **Releases › Draft a new release**, tag `crawl-state`, attach `state/state.sqlite3.gz`, publish. Do this before the first run.
