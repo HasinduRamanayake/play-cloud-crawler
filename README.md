@@ -1,6 +1,6 @@
 # Play new-games crawler
 
-Finds games newly listed on Google Play and records each one's release date, so you can ask "which games were released on this day?". It runs on GitHub Actions four times a day and copies its results to a Turso database.
+Finds games newly listed on Google Play and records each one's release date, so you can ask "which games were released on this day?". It runs on GitHub Actions nearly continuously, one 4.5-hour run after another, and copies its results to a Turso database.
 
 It reads only what Google Play's robots.txt permits: the public sitemap and app store pages. It does not use search, internal endpoints or app binaries.
 
@@ -59,7 +59,7 @@ Without the secrets the crawl still runs and the sync is skipped; games found in
 
 ### 4. Start it
 
-**Actions › Crawl › Run workflow.** After that it starts by itself at 17 minutes past every sixth hour (UTC).
+**Actions › Crawl › Run workflow.** After that a start is scheduled every hour (UTC); a start waits while another run is still going.
 
 ## Run it on your own machine
 
