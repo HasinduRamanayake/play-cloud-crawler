@@ -1,37 +1,37 @@
 # Crawl status
 
-Last run finished 2026-12-13T12:03:25Z: time budget used.
+Last run finished 2026-12-14T04:16:19Z: time budget used.
 
-- This run: 20300 sitemap files read, 16094 new packages found, 8080 store pages opened, 1541 games, 2579 pages missing.
-- Database sync: 1541 games sent.
+- This run: 19500 sitemap files read, 9607 new packages found, 7788 store pages opened, 1406 games, 2343 pages missing.
+- Database sync: 1406 games sent.
 - Baseline set: 2026-11-19_1795118315.
-- Current set 2026-12-10_1796961741: 60000 of 88727 files read.
-- New packages waiting to be opened: 141290.
-- Games found in total: 21605.
+- Current set 2026-12-12_1797134521: 19500 of 88934 files read.
+- New packages waiting to be opened: 143109.
+- Games found in total: 23011.
 - Release days covered: none yet. Counts for any day are a floor until a later set is fully read and opened.
 
 ## Games by release day (latest 21 days with games)
 
 | Released | Games found |
 |---|---|
-| 2026-12-13 | 8 |
-| 2026-12-12 | 11 |
-| 2026-12-11 | 46 |
-| 2026-12-10 | 66 |
-| 2026-12-09 | 107 |
-| 2026-12-08 | 128 |
-| 2026-12-07 | 142 |
-| 2026-12-06 | 95 |
-| 2026-12-05 | 94 |
-| 2026-12-04 | 175 |
-| 2026-12-03 | 363 |
-| 2026-12-02 | 1048 |
-| 2026-12-01 | 1099 |
-| 2026-11-30 | 1152 |
-| 2026-11-29 | 717 |
-| 2026-11-28 | 831 |
-| 2026-11-27 | 1327 |
-| 2026-11-26 | 1505 |
-| 2026-11-25 | 1574 |
-| 2026-11-24 | 1580 |
-| 2026-11-23 | 1449 |
+| 2026-12-13 | 18 |
+| 2026-12-12 | 19 |
+| 2026-12-11 | 58 |
+| 2026-12-10 | 81 |
+| 2026-12-09 | 126 |
+| 2026-12-08 | 135 |
+| 2026-12-07 | 149 |
+| 2026-12-06 | 104 |
+| 2026-12-05 | 100 |
+| 2026-12-04 | 185 |
+| 2026-12-03 | 386 |
+| 2026-12-02 | 1125 |
+| 2026-12-01 | 1157 |
+| 2026-11-30 | 1217 |
+| 2026-11-29 | 767 |
+| 2026-11-28 | 884 |
+| 2026-11-27 | 1420 |
+| 2026-11-26 | 1606 |
+| 2026-11-25 | 1672 |
+| 2026-11-24 | 1675 |
+| 2026-11-23 | 1540 |
