@@ -1,35 +1,45 @@
-# Play new-games crawler
+# New mobile games crawler
 
-Finds games newly listed on Google Play and records each one's release date, so you can ask "which games were released on this day?". It runs on GitHub Actions nearly continuously, one 4.5-hour run after another, and copies its results to a Turso database.
+Finds games newly listed on Google Play and the Apple App Store and records each one's release date, so you can ask "which games were released on this day?". It runs on GitHub Actions and copies its results to a Turso database.
 
-It reads only what Google Play's robots.txt permits: the public sitemap and app store pages. It does not use search, internal endpoints or app binaries.
+It reads only what each store's robots.txt permits: public sitemaps, Google Play app pages and Apple's lookup API. It does not use search, internal endpoints or app binaries.
 
 ## How it works
 
-1. Google Play publishes a sitemap "set": about 88,000 files listing every app. Sets appear at irregular intervals, from one day to two weeks apart.
-2. The crawler keeps the name of every package it has ever seen. A package in a new set that it has not seen before is a new listing.
+**Google Play** (`crawl.py`, runs of up to 4.5 hours, one after another)
+
+1. Google publishes a sitemap "set" of about 89,000 files listing every app, now roughly once a day.
+2. The crawler keeps the name of every package it has ever seen. A package it has not seen before is a new listing.
 3. It opens the store page of each new listing and records whether it is a game, its release date (UTC) and its basic details.
-4. Each run works for up to 4.5 hours, saves its progress, and the next run carries on.
+
+**Apple App Store** (`apple_crawl.py`, runs of up to 2.5 hours, several times a day)
+
+1. Apple publishes a sitemap of recently added apps: about 880 files and 160,000 apps.
+2. The crawler asks Apple's lookup API about every app it has not seen before, 150 at a time.
+3. An app the US store does not return is tried three times, a day apart. A pre-order is checked again until it is released.
+
+The two run as separate workflows with separate saved state. Each saves its progress, and the next run carries on.
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| Progress and counts from the latest run | [`status.md`](status.md), rewritten by every run |
-| The crawler's memory (`state.sqlite3.gz`) and a list of all games (`games.csv.gz`) | The `crawl-state` release of this repo |
-| Games, for querying | The `game` table in your Turso database |
-| Which release days are complete | The `coverage` table in Turso (one row), and `status.md` |
-
-Query a day in Turso:
+| Counts from the latest runs | [`status.md`](status.md) (Google Play) and [`status-apple.md`](status-apple.md) |
+| Each crawler's memory, encrypted with `STATE_KEY` | The `crawl-state` and `crawl-state-apple` releases of this repo |
+| Games of both stores | The `game` table in Turso. `store` is `play` or `apple` |
+| Games per store, release day and genre | The `day_count` table |
+| Which release days are complete, per store | The `crawl_status` table |
 
 ```sql
-SELECT title, developer, category, installs, app_id
+SELECT store, title, developer, genre, store_url
 FROM game WHERE released_on = '2026-12-01' ORDER BY rating_count DESC;
 
-SELECT covered_from, covered_through, pending_packages FROM coverage;
+SELECT store, covered_from, covered_through, pending FROM crawl_status;
 ```
 
-A day is complete only if it lies between `covered_from` and `covered_through`. Outside that range the count is a floor.
+A day is complete for a store only if it lies between `covered_from` and `covered_through`. Outside that range the count is a floor.
+
+`game.bundle_id` is Apple's bundle identifier. Many developers use the same name on both stores, so `apple.bundle_id = play.app_id` finds games released on both.
 
 ## Setup
 
@@ -47,9 +57,15 @@ If you have a database from the desktop version of this crawler, build a startin
 python seed_from_local_db.py path/to/crawl.sqlite3
 ```
 
-Then, in the repo on GitHub: **Releases › Draft a new release**, tag `crawl-state`, attach `state/state.sqlite3.gz`, publish. Do this before the first run.
+Then, in the repo on GitHub: **Releases › Draft a new release**, tag `crawl-state`, attach `state/state.sqlite3.gz`, publish. Do this before the first run. A seed is uploaded unencrypted, so anyone can download it until the first run replaces it with an encrypted file.
 
-### 3. Connect Turso
+### 3. Add an encryption key
+
+Release files of a public repo can be downloaded by anyone, so the crawlers encrypt theirs. Under **Settings › Secrets and variables › Actions › New repository secret**, add `STATE_KEY`: at least 24 random characters. Keep a copy somewhere safe, because GitHub never shows it again and a saved state cannot be read without it. To change the key, or if it is lost, the saved state has to be replaced too.
+
+Without `STATE_KEY` a run stops before it crawls. The code and the daily counts in the status files stay public.
+
+### 4. Connect Turso
 
 1. Create a free account at turso.tech and a database.
 2. Copy the database URL (`libsql://...turso.io`) and create a database token.
@@ -57,9 +73,9 @@ Then, in the repo on GitHub: **Releases › Draft a new release**, tag `crawl-st
 
 Without the secrets the crawl still runs and the sync is skipped; games found in the meantime are sent once the secrets exist.
 
-### 4. Start it
+### 5. Start it
 
-**Actions › Crawl › Run workflow.** After that a start is scheduled every hour (UTC); a start waits while another run is still going.
+**Actions › Crawl Google Play › Run workflow**, and the same for **Crawl Apple App Store**. After that both start by themselves; a start waits while another run of the same store is still going.
 
 ## Run it on your own machine
 
@@ -69,6 +85,10 @@ pip install -r requirements.txt
 
 ```powershell
 python crawl.py --minutes 10
+```
+
+```powershell
+python apple_crawl.py --minutes 10
 ```
 
 ## Limits

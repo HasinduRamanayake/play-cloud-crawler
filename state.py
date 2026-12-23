@@ -16,7 +16,7 @@ GAME = 1
 NOT_GAME = 2
 MISSING = 3       # page not found in the US store, or unreadable
 
-GAME_COLUMNS = ["app_id", "title", "category", "developer", "developer_id", "website",
+GAME_COLUMNS = ["app_id", "store", "genre", "icon_url", "store_url", "bundle_id", "title", "category", "developer", "developer_id", "website",
                 "released_on", "updated_on", "installs", "price", "contains_ads",
                 "content_rating", "rating", "rating_count", "first_set", "opened_at"]
 
@@ -45,8 +45,14 @@ CREATE TABLE IF NOT EXISTS game (
 );
 CREATE INDEX IF NOT EXISTS game_released ON game (released_on);
 CREATE INDEX IF NOT EXISTS game_unsynced ON game (app_id) WHERE synced = 0;
+CREATE TABLE IF NOT EXISTS dirty_day (store TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (store, day));
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
+
+# Added when the Apple App Store joined. An app_id is unique across both
+# stores: Apple ids are digits only, Play package names always hold a dot.
+NEW_COLUMNS = {"store": "TEXT NOT NULL DEFAULT 'play'", "genre": "TEXT", "icon_url": "TEXT",
+               "store_url": "TEXT", "bundle_id": "TEXT"}
 
 COVERAGE_MARGIN_DAYS = 3   # days Google is allowed to take to list a release
 
@@ -61,8 +67,46 @@ def connect(path=None):
     con = sqlite3.connect(path)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    _migrate(con)
     con.commit()
     return con
+
+
+def _migrate(con):
+    """Bring a state file from before the Apple crawl up to date, and mark
+    its games to be sent again with the new columns filled in."""
+    have = {r["name"] for r in con.execute("PRAGMA table_info(game)")}
+    missing = [c for c in NEW_COLUMNS if c not in have]
+    if not missing:
+        return
+    for column in missing:
+        con.execute(f"ALTER TABLE game ADD COLUMN {column} {NEW_COLUMNS[column]}")
+    for row in con.execute("SELECT app_id, category FROM game WHERE store='play'").fetchall():
+        con.execute("UPDATE game SET genre=?, store_url=?, synced=0 WHERE app_id=?",
+                    (play_genre(row["category"]), play_url(row["app_id"]), row["app_id"]))
+    con.execute("INSERT OR IGNORE INTO dirty_day SELECT DISTINCT store, released_on FROM game"
+                " WHERE released_on IS NOT NULL")
+
+
+def play_genre(category):
+    """GAME_ROLE_PLAYING -> Role Playing. Apple's genres are mapped to the same names."""
+    name = (category or "").removeprefix("GAME").strip("_").replace("_", " ").title()
+    return name or None
+
+
+def play_url(package):
+    return f"https://play.google.com/store/apps/details?id={package}"
+
+
+def save_game(con, record):
+    """Insert or replace one game, and note which release days changed so
+    the per-day counts can be refreshed at the next sync."""
+    old = con.execute("SELECT released_on FROM game WHERE app_id=?", (record["app_id"],)).fetchone()
+    for day in {record.get("released_on"), old["released_on"] if old else None} - {None}:
+        con.execute("INSERT OR IGNORE INTO dirty_day VALUES (?, ?)", (record["store"], day))
+    con.execute(f"INSERT OR REPLACE INTO game ({', '.join(GAME_COLUMNS)}, synced)"
+                f" VALUES ({', '.join('?' * len(GAME_COLUMNS))}, 0)",
+                [record.get(c) for c in GAME_COLUMNS])
 
 
 def get_meta(con, key):

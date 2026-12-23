@@ -55,7 +55,8 @@ def main(source):
             " FROM app a WHERE a.store='play' AND a.discovered_via='sitemap' AND a.is_game=1"):
         f = json.loads(r["fields"]) if r["fields"] else {}
         record = {
-            "app_id": r["app_id"], "title": f.get("title"), "category": f.get("category"),
+            "app_id": r["app_id"], "store": "play", "genre": state.play_genre(f.get("category")),
+            "store_url": state.play_url(r["app_id"]), "title": f.get("title"), "category": f.get("category"),
             "developer": f.get("developer_name"), "developer_id": f.get("developer_id"),
             "website": f.get("website"), "released_on": r["store_release_date"],
             "updated_on": f.get("updated_utc"), "installs": f.get("installs"),
@@ -65,9 +66,7 @@ def main(source):
             "rating_count": int(f["rating_count"]) if f.get("rating_count") else None,
             "first_set": r["first_sitemap_set"], "opened_at": r["opened_at"],
         }
-        con.execute(f"INSERT OR REPLACE INTO game ({', '.join(state.GAME_COLUMNS)}, synced)"
-                    f" VALUES ({', '.join('?' * len(state.GAME_COLUMNS))}, 0)",
-                    [record[c] for c in state.GAME_COLUMNS])
+        state.save_game(con, record)
         games += 1
     con.commit()
     total = con.execute("SELECT COUNT(*) FROM pkg").fetchone()[0]

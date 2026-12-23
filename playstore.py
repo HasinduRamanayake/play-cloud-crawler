@@ -141,6 +141,7 @@ def parse_details(page):
         "developer": author.get("name"),
         "developer_id": html.unescape(dev_link.group(1)) if dev_link else None,
         "website": author.get("url"),
+        "icon_url": data.get("image") if isinstance(data.get("image"), str) else None,
         "released_on": released,
         "updated_on": updated,
         "installs": _first(r">([\d,.]+[KMB]?\+)</div><div[^>]*>Downloads", page),

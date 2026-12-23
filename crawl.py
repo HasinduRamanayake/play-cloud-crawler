@@ -113,11 +113,10 @@ def open_pages(con, limit, skip, stats, deadline):
             status = state.MISSING
         elif (fields["category"] or "").startswith("GAME"):
             status = state.GAME
-            record = {**fields, "app_id": package, "first_set": row["first_set"], "opened_at": state.now()}
-            con.execute(
-                f"INSERT OR REPLACE INTO game ({', '.join(state.GAME_COLUMNS)}, synced)"
-                f" VALUES ({', '.join('?' * len(state.GAME_COLUMNS))}, 0)",
-                [record[c] for c in state.GAME_COLUMNS])
+            record = {**fields, "app_id": package, "first_set": row["first_set"], "opened_at": state.now(),
+                      "store": "play", "genre": state.play_genre(fields["category"]),
+                      "store_url": state.play_url(package)}
+            state.save_game(con, record)
             stats["games"] += 1
         else:
             status = state.NOT_GAME
@@ -215,7 +214,7 @@ def main():
     outcome, stats = crawl(con, args.minutes)
     print(f"run ended: {outcome}; {stats}")
     try:
-        sync_note = turso.sync(con)
+        sync_note = turso.sync(con, "play", state.pending_count(con), state.coverage(con))
     except Exception as exc:  # results stay marked unsynced and go up with the next run
         sync_note = f"failed, will retry next run ({type(exc).__name__}: {exc})"
     print(f"database sync: {sync_note}")

@@ -1,0 +1,54 @@
+name: Crawl Apple App Store
+
+on:
+  schedule:
+    # Every four hours. GitHub skips many scheduled starts, so ask for more than needed.
+    - cron: "43 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Time budget for this run, in minutes
+        default: "150"
+
+permissions:
+  contents: write   # save the state file to a release and commit status.md
+
+concurrency:
+  group: crawl-apple
+  cancel-in-progress: false
+
+env:
+  STATE_TAG: crawl-state-apple
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Restore state
+        env:
+          STATE_KEY: ${{ secrets.STATE_KEY }}
+        run: bash state_file.sh restore "$STATE_TAG" apple.sqlite3
+
+      - name: Crawl
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: python -u apple_crawl.py --minutes "${{ inputs.minutes || '150' }}"
+
+      - name: Save state
+        if: always()
+        env:
+          STATE_KEY: ${{ secrets.STATE_KEY }}
+        run: bash state_file.sh save "$STATE_TAG" apple.sqlite3
+
+      - name: Publish status
+        if: always()
+        run: bash publish_status.sh status-apple.md
