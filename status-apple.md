@@ -1,17 +1,18 @@
 # Apple App Store crawl status
 
-Last run finished 2026-12-25T21:44:14Z: sitemap fully read and looked up.
+Last run finished 2026-12-26T06:46:44Z: sitemap fully read and looked up.
 
 - This run: 888 sitemap files read, 0 new apps found, 6 apps looked up, 0 games, 6 not in the US store.
 - Database sync: 0 games sent.
 - New apps waiting to be looked up: 0.
 - Games found in total: 36808.
-- Release days covered: none yet; counts are a floor.
+- Release days covered: 2026-12-23 to 2026-12-23.
 
 ## Games by release day (latest 21 days with games)
 
 | Released | Games found |
 |---|---|
+| 2026-12-26 | 2 |
 | 2026-12-25 | 22 |
 | 2026-12-24 | 1840 |
 | 2026-12-23 | 863 |
@@ -32,4 +33,3 @@ Last run finished 2026-12-25T21:44:14Z: sitemap fully read and looked up.
 | 2026-12-08 | 969 |
 | 2026-12-07 | 927 |
 | 2026-12-06 | 772 |
-| 2026-12-05 | 806 |
